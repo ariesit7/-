@@ -56,7 +56,7 @@
 <p class="footer-note">開始7秒前からカウントダウンします。音量を確認して、十分なスペースで練習してください。</p>
 </aside>
 </main>
-<section class="result" id="result"><h2 id="result-title">練習完了！</h2><p id="result-text"></p><video id="playback" controls playsinline></video><div class="row"><a id="download" class="btn" hidden>録画を保存</a><button id="reset" class="btn secondary">設定に戻る</button></div></section>
+<section class="result" id="result"><h2 id="result-title">練習完了！</h2><p id="result-text"></p><video id="playback" controls playsinline></video><p id="record-status" role="status" hidden></p><div class="row"><button type="button" id="share-video" class="btn" hidden>写真・動画に保存</button><a id="download" class="btn secondary" hidden>動画ファイルを保存</a><button id="reset" class="btn secondary">設定に戻る</button></div></section>
 </div>
 <div id="toast" class="toast" role="status" hidden></div>
 <script>
@@ -64,7 +64,7 @@
 const $=id=>document.getElementById(id);
 const zones=[...document.querySelectorAll('.zone')];
 const inputs=['interval','duration','sets','rest','jump','record'];
-let options, audio, stream, recorder, chunks=[], recordingURL, savedMime='', wakeLock, sessionToken=0, running=false, paused=false, setNum=1, phase='idle', phaseStart=0, phaseEnd=0, nextCue=Infinity, lastZone=-1, cueCount=0, completedSets=0, lastCountdown=0, jumpShown=false, startUntil=0, cueOff=0, pauseAt=0, frame=0, toastTimeout, pending=false;
+let options, audio, stream, recorder, chunks=[], recordingURL, recordingFile=null, savedMime='', wakeLock, sessionToken=0, running=false, paused=false, setNum=1, phase='idle', phaseStart=0, phaseEnd=0, nextCue=Infinity, lastZone=-1, cueCount=0, completedSets=0, lastCountdown=0, jumpShown=false, startUntil=0, cueOff=0, pauseAt=0, frame=0, toastTimeout, pending=false;
 const saved=(()=>{try{return JSON.parse(localStorage.getItem('footwork-v1')||'{}')}catch{return {}}})();
 for(let i=1;i<=12;i++){const o=document.createElement('option');o.value=i;o.textContent=i+' セット';$('sets').append(o)}
 $('sets').value='3';
@@ -130,7 +130,7 @@ function tick(now){
 async function requestWakeLock(){try{if(navigator.wakeLock&&running&&!paused&&!document.hidden)wakeLock=await navigator.wakeLock.request('screen')}catch{}}
 function releaseWakeLock(){if(wakeLock){wakeLock.release().catch(()=>{});wakeLock=null}}
 function stopStream(){if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}$('preview').srcObject=null;$('camera').classList.remove('visible')}
-function selectMime(){if(typeof MediaRecorder==='undefined')return null;const candidates=['video/mp4','video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm'];return candidates.find(t=>MediaRecorder.isTypeSupported?.(t))||''}
+function selectMime(){if(typeof MediaRecorder==='undefined')return null;const candidates=['video/mp4;codecs=avc1.42001E','video/mp4','video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm'];return candidates.find(t=>MediaRecorder.isTypeSupported?.(t))||''}
 async function prepareCamera(){
  if(!navigator.mediaDevices?.getUserMedia||typeof MediaRecorder==='undefined')throw Error('このブラウザではカメラ録画が使えません。SafariまたはChromeで開いてください。');
  const basic={facingMode:{ideal:'user'},width:{ideal:1920},height:{ideal:1080},aspectRatio:{ideal:16/9},frameRate:{ideal:30}};
@@ -150,7 +150,33 @@ async function prepareCamera(){
  recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
  recorder.onerror=()=>{say('録画中にエラーが発生しました。');};
 }
-function clearRecording(){if(recordingURL){URL.revokeObjectURL(recordingURL);recordingURL=null}$('playback').removeAttribute('src');$('playback').load();$('playback').style.display='none';$('download').hidden=true;$('download').removeAttribute('href')}
+function recordStatus(message=''){const p=$('record-status');p.textContent=message;p.hidden=!message}
+function canShareRecording(){
+ if(!recordingFile||typeof navigator.share!=='function')return false;
+ try{return typeof navigator.canShare!=='function'||navigator.canShare({files:[recordingFile]})}catch{return false}
+}
+function clearRecording(){if(recordingURL){URL.revokeObjectURL(recordingURL);recordingURL=null}recordingFile=null;$('playback').removeAttribute('src');$('playback').load();$('playback').style.display='none';$('download').hidden=true;$('download').removeAttribute('href');$('share-video').hidden=true;$('share-video').disabled=false;recordStatus()}
+function exposeRecording(blob,name){
+ recordingURL=URL.createObjectURL(blob);
+ const v=$('playback');v.src=recordingURL;v.style.display='block';
+ const d=$('download');d.href=recordingURL;d.download=name;d.hidden=false;
+ try{recordingFile=new File([blob],name,{type:blob.type,lastModified:Date.now()})}catch{recordingFile=null}
+ const supported=canShareRecording();$('share-video').hidden=!supported;
+ recordStatus(supported?'「写真・動画に保存」を押して、共有メニューから「ビデオを保存」や写真・ギャラリーへの保存を選んでください。項目がなければ動画ファイルを保存して写真アプリへ追加できます。':'このブラウザでは動画の直接共有に対応していません。「動画ファイルを保存」を押し、写真・ギャラリーアプリへ追加してください。');
+}
+async function shareRecording(){
+ if(!recordingFile)return;
+ if(!canShareRecording()){recordStatus('共有できない端末では「動画ファイルを保存」を使ってください。');return}
+ const b=$('share-video');b.disabled=true;
+ try{
+   // Invoked directly by the user's tap; no upload to this site or automatic external share.
+   await navigator.share({files:[recordingFile]});
+   recordStatus('共有メニューで選んだ保存先をご確認ください。保存できなかった場合は動画ファイルを保存してください。');
+ }catch(e){
+   recordStatus(e?.name==='AbortError'?'保存先の選択をキャンセルしました。もう一度保存できます。':'共有できませんでした。「動画ファイルを保存」を使い、写真・ギャラリーへ追加してください。');
+ }finally{b.disabled=false}
+}
+$('share-video').onclick=shareRecording;
 async function start(){
  if(running||pending)return;pending=true;$('start').disabled=true;setMessage('');const token=++sessionToken;options=readSettings();
  try{
@@ -166,10 +192,18 @@ async function start(){
 }
 async function stopRecording(){
  if(!recorder){stopStream();return}
- const rec=recorder;recorder=null;
- await new Promise(resolve=>{if(rec.state==='inactive'){resolve();return}rec.addEventListener('stop',resolve,{once:true});try{rec.stop()}catch{resolve()}});
- if(chunks.length){const mime=rec.mimeType||chunks[0].type||savedMime||'video/webm';const blob=new Blob(chunks,{type:mime});recordingURL=URL.createObjectURL(blob);const v=$('playback');v.src=recordingURL;v.style.display='block';const d=$('download');d.href=recordingURL;d.download='footwork-'+new Date().toISOString().replace(/[:.]/g,'-')+(mime.includes('mp4')?'.mp4':'.webm');d.hidden=false}
- chunks=[];stopStream()
+ const rec=recorder;recorder=null;recordStatus('録画ファイルを作成しています…');
+ try{
+   await new Promise(resolve=>{if(rec.state==='inactive'){resolve();return}rec.addEventListener('stop',resolve,{once:true});try{rec.stop()}catch{resolve()}});
+   if(chunks.length){
+     const rawMime=rec.mimeType||chunks[0].type||savedMime||'video/webm';
+     const mime=rawMime.split(';')[0].trim().toLowerCase();
+     const ext=mime.includes('mp4')?'.mp4':mime.includes('quicktime')?'.mov':'.webm';
+     const blob=new Blob(chunks,{type:mime});
+     const name='footwork-'+new Date().toISOString().replace(/[:.]/g,'-')+ext;
+     if(blob.size)exposeRecording(blob,name);else recordStatus('録画データがありませんでした。')
+   }else recordStatus('録画データがありませんでした。');
+ }catch{recordStatus('録画ファイルの作成に失敗しました。')}finally{chunks=[];stopStream()}
 }
 async function finish(done){
  if(!running)return;running=false;paused=false;pending=true;$('start').disabled=true;cancelAnimationFrame(frame);releaseWakeLock();clearCue();overlay();document.body.classList.remove('training');$('phase').textContent=done?'練習完了':'練習終了';$('time-display').textContent='00:00';$('progress').style.width=done?'100%':'0%';$('hint').textContent='赤く光った方向へ移動し、中央へ戻りましょう。';beep('finish');
