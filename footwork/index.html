@@ -28,6 +28,34 @@
 .training .selection-bar,.training .zone-check{display:none}
 .training .court>.zone{pointer-events:none;cursor:default}
 @media(max-width:650px){.selection-bar{padding:2px 0 4px}.selection-label{font-size:13px}.selection-label small{font-size:11px}.selection-count{font-size:12px}.select-all{padding:7px 8px;font-size:12px}.zone-check{width:19px;height:19px;font-size:13px;top:5px;left:6px}}
+
+/* Practice view: maximize the court, with all live controls in one side rail. */
+body.training{height:100dvh;min-height:100dvh;overflow:hidden}
+.training .wrap{width:100%;height:100dvh;max-width:none;min-height:0;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px);margin:0}
+.training .top{display:none}
+.training .layout{display:block;width:100%;height:100%;max-width:none;margin:0;min-height:0}
+.training .arena{display:grid;width:100%;height:100%;min-height:0;grid-template-columns:minmax(0,1fr) clamp(104px,19vw,220px);grid-template-rows:auto 5px minmax(0,1fr);border:0;border-radius:0;overflow:hidden}
+.training .playfield{grid-column:1;grid-row:1 / 4;display:flex;align-items:stretch;justify-content:stretch;padding:8px;min-width:0;min-height:0;width:100%;height:100%}
+.training .playfield-inner{display:flex;flex-direction:column;align-items:stretch;justify-content:stretch;gap:0;width:100%;height:100%;min-height:0;max-width:none}
+.training .court{flex:1 1 0;width:100%;height:auto;min-height:0;aspect-ratio:auto}
+.training .net{flex:none;width:100%;height:7px;margin:0}
+.training .net-label,.training .court-cap,.training .selection-bar{display:none}
+.training .status{grid-column:2;grid-row:1;display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:18px;padding:20px 14px 16px;min-width:0;border-left:1px solid var(--line);border-bottom:0;background:var(--panel)}
+.training .phase{display:flex;align-items:center;gap:7px;font-size:clamp(12px,1.8vw,18px);white-space:nowrap;line-height:1.5}
+.training .phase:before{flex:none}
+.training .time-info{flex-direction:column;align-items:stretch;gap:15px;min-width:0}
+.training .metric{align-items:flex-start;gap:4px}
+.training .metric span{font-size:13px}
+.training .metric strong{font-size:clamp(21px,3.4vw,40px);line-height:1.1;font-variant-numeric:tabular-nums}
+.training .progress{grid-column:2;grid-row:2;width:100%;height:5px}
+.training .stage-footer{grid-column:2;grid-row:3;min-width:0;min-height:0;display:flex;flex-direction:column;align-items:stretch;justify-content:safe flex-end;gap:12px;padding:14px;border-left:1px solid var(--line);border-top:0;background:var(--panel);overflow:auto;overscroll-behavior:contain}
+.training .hint,.training .test{display:none}
+.training .active-controls{display:flex;flex:0 0 auto;flex-direction:column;align-items:stretch;justify-content:flex-end;width:100%;gap:10px}
+.training .active-controls button{flex:0 0 auto;width:100%;min-height:50px;padding:12px 6px;font-size:clamp(13px,1.8vw,18px);white-space:normal}
+.training .camera{position:relative;inset:auto;width:100%;aspect-ratio:16/9;max-height:25dvh;flex:0 0 auto;margin:0;z-index:1}
+@media(max-width:650px){.training .playfield{padding:6px}.training .status{gap:13px;padding:13px 8px}.training .time-info{gap:11px}.training .metric span{font-size:11px}.training .stage-footer{padding:9px 7px;gap:8px}.training .active-controls{gap:8px}.training .active-controls button{min-height:46px}}
+@media(max-height:470px){.training .status{gap:8px;padding:8px 10px}.training .time-info{gap:7px}.training .metric{gap:2px}.training .metric span{font-size:11px}.training .metric strong{font-size:clamp(20px,3.1vw,30px)}.training .stage-footer{padding:7px 9px;gap:7px}.training .active-controls{gap:7px}.training .active-controls button{min-height:41px;padding:7px 4px;font-size:14px}.training .camera{max-height:20dvh}}
+@media(max-height:325px){.training .status{gap:5px;padding:5px 8px}.training .time-info{gap:5px}.training .metric strong{font-size:18px}.training .stage-footer{padding:5px 8px;gap:5px}.training .active-controls{gap:5px}.training .active-controls button{min-height:36px;font-size:12px}.training .camera{max-height:17dvh}}
 </style>
 </head>
 <body>
@@ -55,9 +83,8 @@
 </div><div class="court-cap">ネット側が前方です</div>
 </div>
 <div class="overlay" id="overlay"><h2 id="overlay-main"></h2><div class="overlay-sub" id="overlay-sub"></div></div>
-<div class="camera" id="camera"><video id="preview" autoplay playsinline muted></video><div class="rec-badge" id="rec-badge">REC</div></div>
 </div>
-<div class="stage-footer"><span class="hint" id="hint">赤く光った方向へ移動し、中央へ戻りましょう。</span><button class="test" id="test">音を試す</button><div class="active-controls"><button class="btn secondary" id="pause">一時停止</button><button class="btn danger" id="stop">終了する</button></div></div>
+<div class="stage-footer"><span class="hint" id="hint">赤く光った方向へ移動し、中央へ戻りましょう。</span><button class="test" id="test">音を試す</button><div class="active-controls"><button class="btn secondary" id="pause">一時停止</button><button class="btn danger" id="stop">終了する</button></div><div class="camera" id="camera"><video id="preview" autoplay playsinline muted></video><div class="rec-badge" id="rec-badge">REC</div></div></div>
 </section>
 <aside class="panel" aria-label="練習設定">
 <h2>練習設定</h2>
