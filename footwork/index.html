@@ -165,7 +165,7 @@ updateSettings();
 function say(msg){$('toast').textContent=msg;$('toast').hidden=false;clearTimeout(toastTimeout);toastTimeout=setTimeout(()=>$('toast').hidden=true,3000)}
 function setMessage(msg){$('message').textContent=msg;$('message').classList.toggle('visible',!!msg)}
 async function initAudio(){const C=window.AudioContext||window.webkitAudioContext;if(!C)throw Error('このブラウザでは音声出力が利用できません。');if(!audio)audio=new C();if(audio.state!=='running')await audio.resume();return audio}
-function tone(f,len=0.11,vol=.18,when=0,type='sine'){if(!audio||audio.state!=='running')return;const t=audio.currentTime+when;const o=audio.createOscillator(),g=audio.createGain();o.type=type;o.frequency.setValueAtTime(f,t);g.gain.setValueAtTime(.001,t);g.gain.exponentialRampToValueAtTime(vol*2,t+.008);g.gain.exponentialRampToValueAtTime(.001,t+len);o.connect(g);g.connect(audio.destination);o.start(t);o.stop(t+len+.025)}
+function tone(f,len=0.11,vol=.18,when=0,type='sine'){if(!audio||audio.state!=='running')return;const t=audio.currentTime+when;const o=audio.createOscillator(),g=audio.createGain();o.type=type;o.frequency.setValueAtTime(f,t);g.gain.setValueAtTime(.001,t);g.gain.exponentialRampToValueAtTime(vol*4,t+.008);g.gain.exponentialRampToValueAtTime(.001,t+len);o.connect(g);g.connect(audio.destination);o.start(t);o.stop(t+len+.025)}
 function beep(kind){
  if(kind==='count')tone(680,.15,.23);
  else if(kind==='start'){tone(1100,.32,.25);tone(1500,.33,.11)}
