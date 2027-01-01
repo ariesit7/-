@@ -215,7 +215,7 @@ function chooseTarget(allowed,previous,random=Math.random){
 }
 function cueInterval(){if(options.game)return presets[lastColor==='yellow'?'short':'long'][options.level][lastZone>=4?1:0];return options.split&&lastZone>=4?options.rear:options.interval}
 function target(now){
- clearCue();const allowed=options.game&&lastColor==='yellow'?options.zones.filter(i=>i!==2&&i!==3):options.zones;const n=chooseTarget(allowed,lastZone);
+ clearCue();const restricted=options.game&&lastColor==='yellow';const allowed=restricted?options.zones.filter(i=>[0,1,4,5].includes(Number(i))):options.zones;const n=Number(chooseTarget(allowed.length?allowed:[0,1,4,5],lastZone));
  lastColor=options.game&&Math.random()<0.5?'yellow':'red';lastZone=n;zones[n].classList.add('active');if(lastColor==='yellow')zones[n].classList.add('short-cue');if(options.short)zones[n].classList.add('logo-cue');beep('target');cueCount++;
  cueOff=now+Math.min(cueInterval()*1000*.72,750);
 }
