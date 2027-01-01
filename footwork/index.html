@@ -62,6 +62,7 @@ body.training{height:100dvh;min-height:100dvh;overflow:hidden}
 .mode-help{background:#263d43;border:1px solid #526b70;border-radius:8px;padding:7px 9px;font-size:11px;white-space:nowrap}.mode-dialog{width:min(540px,92vw);max-height:85dvh;overflow:auto;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:16px;padding:22px;line-height:1.65}.mode-dialog::backdrop{background:#0009}.mode-dialog h2{margin:0 0 12px;font-size:20px}.mode-dialog h3{font-size:15px;margin:14px 0 4px;color:var(--lime)}.mode-dialog p{margin:0;font-size:14px}.mode-dialog button{display:block;margin:20px 0 0 auto;padding:8px 18px;border-radius:8px;background:#31464d}
 body:not(.training) .status > .preset-controls{margin-inline-start:16px}
 @media(max-width:600px){body:not(.training) .status > .preset-controls{margin-inline-start:8px}}
+.zone.active.logo-cue{background:#d4ff55;box-shadow:inset 0 0 0 5px #e7ff99;color:#172000;animation:none}.zone.active.logo-cue .zone-text{text-shadow:none;color:#172000}
 </style>
 </head>
 <body>
@@ -179,7 +180,7 @@ $('sets').value='3';
 for(const id of inputs){const input=$(id);if(saved[id]!==undefined){if(input.type==='checkbox') input.checked=!!saved[id];else input.value=saved[id]}input.addEventListener('input',updateSettings);input.addEventListener('change',updateSettings)}
 if(!$('sets').value)$('sets').value='3';
 $('interval').value='3.2';
-function readSettings(){return {interval:Number($('interval').value),rear:Number($('rear').value),split:$('split').checked,duration:Number($('duration').value),sets:Number($('sets').value)||3,rest:Number($('rest').value),jump:$('jump').checked,record:$('record').checked,zones:[...selectedZones],game:presetMode==='game',level:document.querySelector('input[name="preset-level"]:checked').value}}
+function readSettings(){return {interval:Number($('interval').value),rear:Number($('rear').value),split:$('split').checked,duration:Number($('duration').value),sets:Number($('sets').value)||3,rest:Number($('rest').value),jump:$('jump').checked,record:$('record').checked,zones:[...selectedZones],game:presetMode==='game',short:presetMode==='short',level:document.querySelector('input[name="preset-level"]:checked').value}}
 function fmt(sec){sec=Math.max(0,Math.ceil(sec));return String(Math.floor(sec/60)).padStart(2,'0')+':'+String(sec%60).padStart(2,'0')}
 function formatLength(sec){return sec>=60?Math.floor(sec/60)+'分 '+(sec%60)+'秒':sec+'秒'}
 function updateSettings(){
@@ -207,7 +208,7 @@ function beep(kind){
 }
 $('test').onclick=async()=>{try{await initAudio();beep('target');say('音量を確認してください')}catch(e){say(e.message)}};
 function overlay(main='',sub='',kind=''){const o=$('overlay');o.className='overlay'+(main?' show':'')+(kind?' '+kind:'');$('overlay-main').textContent=main;$('overlay-sub').textContent=sub}
-function clearCue(){zones.forEach(z=>z.classList.remove('active','short-cue'));cueOff=0}
+function clearCue(){zones.forEach(z=>z.classList.remove('active','short-cue','logo-cue'));cueOff=0}
 function chooseTarget(allowed,previous,random=Math.random){
  const candidates=allowed;
  return candidates[Math.floor(random()*candidates.length)];
@@ -215,7 +216,7 @@ function chooseTarget(allowed,previous,random=Math.random){
 function cueInterval(){if(options.game)return presets[lastColor==='yellow'?'short':'long'][options.level][lastZone>=4?1:0];return options.split&&lastZone>=4?options.rear:options.interval}
 function target(now){
  clearCue();const allowed=options.game&&lastColor==='yellow'?options.zones.filter(i=>i!==2&&i!==3):options.zones;const n=chooseTarget(allowed,lastZone);
- lastColor=options.game&&Math.random()<0.5?'yellow':'red';lastZone=n;zones[n].classList.add('active');if(lastColor==='yellow')zones[n].classList.add('short-cue');beep('target');cueCount++;
+ lastColor=options.game&&Math.random()<0.5?'yellow':'red';lastZone=n;zones[n].classList.add('active');if(lastColor==='yellow')zones[n].classList.add('short-cue');if(options.short)zones[n].classList.add('logo-cue');beep('target');cueCount++;
  cueOff=now+Math.min(cueInterval()*1000*.72,750);
 }
 function renderTime(now){$('set-display').textContent=setNum+' / '+options.sets;$('time-display').textContent=fmt((phaseEnd-now)/1000);$('progress').style.width=Math.max(0,Math.min(100,(now-phaseStart)/(phaseEnd-phaseStart)*100))+'%'}
