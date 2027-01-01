@@ -110,7 +110,7 @@ body.training{height:100dvh;min-height:100dvh;overflow:hidden}
 <section class="result" id="result"><h2 id="result-title">練習完了！</h2><p id="result-text"></p><video id="playback" controls playsinline></video><p id="record-status" role="status" hidden></p><div class="row"><button type="button" id="share-video" class="btn" hidden>写真・動画に保存</button><a id="download" class="btn secondary" hidden>動画ファイルを保存</a><button id="reset" class="btn secondary">設定に戻る</button></div></section>
 </div>
 <div id="toast" class="toast" role="status" hidden></div>
-<dialog id="mode-dialog" class="mode-dialog" aria-labelledby="mode-help-title"><h2 id="mode-help-title">練習モードの説明</h2><h3>オールロング</h3><p>相手コートの奥へ返球した想定。正面スタンスで構え、前・横・後ろの6方向に対応します。</p><h3>オールショート</h3><p>ネット前に返球した想定。右足を前、左足を後ろにした縦スタンスで構え、前後4方向に対応します。</p><h3>ゲームモード</h3><p>赤と蛍光黄色がランダムに点滅します。赤は奥への返球を想定し、正面スタンス。黄色はネット前への返球を想定し、右足前の縦スタンス。赤の次は6方向、黄色の次は前後4方向に対応します。</p><h3>難易度</h3><p>ノーマル・ハイ・トップの順に点滅間隔が短くなります。すべてのモードをオフにすると手動設定で練習できます。</p><form method="dialog"><button>閉じる</button></form></dialog>
+<dialog id="mode-dialog" class="mode-dialog" aria-labelledby="mode-help-title"><h2 id="mode-help-title">練習モードの説明</h2><h3>オールロング</h3><p>すべて相手のコート奥へ返す想定で、常に正面スタンスで構えます。</p><h3>オールショート</h3><p>すべてネット前へ返す想定で、常に縦スタンスで構えます。</p><h3>ゲームモード</h3><p>赤い点滅のときは相手のコート奥へ返す想定なので、正面スタンスで構えます。黄色い点滅のときはネット前へ返す想定なので、縦スタンスで構えます。</p><h3>難易度</h3><p>ノーマル・ハイ・トップの順に点滅間隔が短くなります。すべてのモードをオフにすると手動設定で練習できます。</p><form method="dialog"><button>閉じる</button></form></dialog>
 <script>
 'use strict';
 const $=id=>document.getElementById(id);
