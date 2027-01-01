@@ -120,7 +120,7 @@ function normalizeZones(values){
  const valid=Array.isArray(values)?allZones.filter(i=>values.includes(i)):[];
  return valid.length?valid:[...allZones];
 }
-let selectedZones=normalizeZones(saved.zones);
+let selectedZones=[...allZones];
 const presets={long:{normal:[2.8,3.2],high:[2.4,3.0],top:[2.2,2.7]},short:{normal:[2.5,2.7],high:[2.0,2.4],top:[1.7,2.2]}};
 let presetMode=null, manualSettings=null;
 function applyPreset(){
