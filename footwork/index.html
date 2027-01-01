@@ -63,6 +63,7 @@ body.training{height:100dvh;min-height:100dvh;overflow:hidden}
 body:not(.training) .status > .preset-controls{margin-inline-start:16px}
 @media(max-width:600px){body:not(.training) .status > .preset-controls{margin-inline-start:8px}}
 .zone.active.logo-cue{background:#d4ff55;box-shadow:inset 0 0 0 5px #e7ff99;color:#172000;animation:none}.zone.active.logo-cue .zone-text{text-shadow:none;color:#172000}
+.zone:nth-child(3).active .zone-text,.zone:nth-child(4).active .zone-text{font-size:min(7cqw,36px)}
 </style>
 </head>
 <body>
@@ -208,7 +209,7 @@ function beep(kind){
 }
 $('test').onclick=async()=>{try{await initAudio();beep('target');say('音量を確認してください')}catch(e){say(e.message)}};
 function overlay(main='',sub='',kind=''){const o=$('overlay');o.className='overlay'+(main?' show':'')+(kind?' '+kind:'');$('overlay-main').textContent=main;$('overlay-sub').textContent=sub}
-function clearCue(){zones.forEach(z=>z.classList.remove('active','short-cue','logo-cue'));cueOff=0}
+function clearCue(){zones.forEach(z=>{z.classList.remove('active','short-cue','logo-cue');z.querySelector('.zone-text').textContent=z.getAttribute('aria-label')});cueOff=0}
 function chooseTarget(allowed,previous,random=Math.random){
  const candidates=allowed;
  return candidates[Math.floor(random()*candidates.length)];
@@ -216,7 +217,7 @@ function chooseTarget(allowed,previous,random=Math.random){
 function cueInterval(){if(options.game)return presets[lastColor==='yellow'?'short':'long'][options.level][lastZone>=4?1:0];return options.split&&lastZone>=4?options.rear:options.interval}
 function target(now){
  clearCue();const restricted=options.game&&lastColor==='yellow';const allowed=restricted?options.zones.filter(i=>[0,1,4,5].includes(Number(i))):options.zones;const n=Number(chooseTarget(allowed.length?allowed:[0,1,4,5],lastZone));
- lastColor=options.game&&Math.random()<0.5?'yellow':'red';lastZone=n;zones[n].classList.add('active');if(lastColor==='yellow')zones[n].classList.add('short-cue');if(options.short)zones[n].classList.add('logo-cue');beep('target');cueCount++;
+ lastColor=options.game&&Math.random()<0.5?'yellow':'red';lastZone=n;zones[n].classList.add('active');if(lastColor==='yellow')zones[n].classList.add('short-cue');if(options.short)zones[n].classList.add('logo-cue');if(options.game||options.short||presetMode==='long'){const shortShot=options.short||lastColor==='yellow';zones[n].querySelector('.zone-text').textContent=(shortShot?['ネット','レシーブ前','カット']:['ロビング','レシーブ奥','クリア'])[Math.floor(n/2)]}beep('target');cueCount++;
  cueOff=now+Math.min(cueInterval()*1000*.72,750);
 }
 function renderTime(now){$('set-display').textContent=setNum+' / '+options.sets;$('time-display').textContent=fmt((phaseEnd-now)/1000);$('progress').style.width=Math.max(0,Math.min(100,(now-phaseStart)/(phaseEnd-phaseStart)*100))+'%'}
