@@ -68,8 +68,7 @@ body:not(.training) .status > .preset-controls{margin-inline-start:16px}
 /* Keep large active labels visible even beyond the cue cell. */
 .training .court>.zone.active{overflow:visible;z-index:10}
 .training .court>.zone.active .zone-text{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);font-size:clamp(18px,12.75cqw,75px);line-height:1;white-space:nowrap;pointer-events:none}
-.training .court>.zone.active:nth-child(odd) .zone-text{left:5%;transform:translateY(-50%)}
-.training .court>.zone.active:nth-child(even) .zone-text{left:auto;right:5%;transform:translateY(-50%)}
+.training .court>.zone.active:nth-child(n) .zone-text{left:50%;right:auto;transform:translate(-50%,-50%)}
 .training .court>.zone.active:nth-child(3) .zone-text,.training .court>.zone.active:nth-child(4) .zone-text{font-size:6.75cqw}
 </style>
 </head>
