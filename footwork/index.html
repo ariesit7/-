@@ -57,6 +57,7 @@ body.training{height:100dvh;min-height:100dvh;overflow:hidden}
 @media(max-height:470px){.training .status{gap:8px;padding:8px 10px}.training .time-info{gap:7px}.training .metric{gap:2px}.training .metric span{font-size:11px}.training .metric strong{font-size:clamp(20px,3.1vw,30px)}.training .stage-footer{padding:7px 9px;gap:7px}.training .active-controls{gap:7px}.training .active-controls button{min-height:41px;padding:7px 4px;font-size:14px}.training .camera{max-height:20dvh}}
 @media(max-height:325px){.training .status{gap:5px;padding:5px 8px}.training .time-info{gap:5px}.training .metric strong{font-size:18px}.training .stage-footer{padding:5px 8px;gap:5px}.training .active-controls{gap:5px}.training .active-controls button{min-height:36px;font-size:12px}.training .camera{max-height:17dvh}}
 @media(max-width:380px){.top{gap:8px}.brand h1{font-size:18px}.brand p{font-size:10px}.mark{width:49px;height:49px;border-radius:12px}}
+.preset-controls{display:flex;align-items:center;gap:12px;flex:1;flex-wrap:wrap;font-size:12px}.preset-modes{display:grid;gap:4px}.preset-controls label{white-space:nowrap;cursor:pointer}.preset-controls input{accent-color:var(--lime)}.preset-levels{display:flex;gap:5px;flex-wrap:wrap}.training .preset-controls{display:none}@media(max-width:650px){.status{flex-wrap:wrap}.preset-controls{gap:5px;font-size:11px}.preset-levels{gap:2px}}
 </style>
 </head>
 <body>
@@ -68,7 +69,7 @@ body.training{height:100dvh;min-height:100dvh;overflow:hidden}
 <main class="layout">
 <section class="arena" aria-label="練習コート">
 <div class="status">
-<div class="phase" id="phase">練習準備</div>
+<div class="phase" id="phase">練習準備</div><div class="preset-controls"><div class="preset-modes"><label><input type="checkbox" id="all-long">オールロング</label><label><input type="checkbox" id="all-short">オールショート</label></div><div class="preset-levels" role="group" aria-label="難易度"><label><input type="radio" name="preset-level" value="normal" checked>ノーマル</label><label><input type="radio" name="preset-level" value="high">ハイ</label><label><input type="radio" name="preset-level" value="top">トップ</label></div></div>
 <div class="time-info"><div class="metric"><span>セット</span><strong id="set-display">1 / 3</strong></div><div class="metric"><span>残り時間</span><strong id="time-display">00:30</strong></div></div>
 </div>
 <div class="progress"><div id="progress"></div></div>
@@ -120,8 +121,32 @@ function normalizeZones(values){
  return valid.length?valid:[...allZones];
 }
 let selectedZones=normalizeZones(saved.zones);
+const presets={long:{normal:[2.8,3.2],high:[2.4,3.0],top:[2.2,2.7]},short:{normal:[2.5,2.7],high:[2.0,2.4],top:[1.7,2.2]}};
+let presetMode=null, manualSettings=null;
+function applyPreset(){
+ if(!presetMode)return;
+ const level=document.querySelector('input[name="preset-level"]:checked').value;
+ const [front,rear]=presets[presetMode][level];
+ $('split').checked=true;$('interval').value=front;$('rear').value=rear;
+ selectedZones=presetMode==='long'?[...allZones]:[0,1,4,5];
+ updateSettings();
+}
+function changePreset(mode){
+ if(running||pending)return;
+ const next=$('all-'+mode).checked?mode:null;
+ if(!presetMode&&next)manualSettings={zones:[...selectedZones],interval:$('interval').value,rear:$('rear').value,split:$('split').checked};
+ presetMode=next;
+ $('all-long').checked=next==='long';$('all-short').checked=next==='short';
+ if(next)applyPreset();
+ else if(manualSettings){selectedZones=manualSettings.zones;$('interval').value=manualSettings.interval;$('rear').value=manualSettings.rear;$('split').checked=manualSettings.split;manualSettings=null;updateSettings();}
+}
+for(const mode of ['long','short'])$('all-'+mode).addEventListener('change',()=>changePreset(mode));
+document.querySelectorAll('input[name="preset-level"]').forEach(el=>el.addEventListener('change',applyPreset));
 function syncZoneSelection(){
- const locked=running||pending;
+ const locked=running||pending||!!presetMode;
+ for(const id of ['interval','rear','split'])$(id).disabled=locked;
+ for(const id of ['all-long','all-short'])$(id).disabled=running||pending;
+ document.querySelectorAll('input[name="preset-level"]').forEach(el=>el.disabled=running||pending);
  zones.forEach((zone,i)=>{
    const selected=selectedZones.includes(i);
    zone.classList.toggle('is-excluded',!selected);
@@ -134,7 +159,7 @@ function syncZoneSelection(){
  $('select-all').disabled=locked||selectedZones.length===allZones.length;
 }
 function toggleZone(index){
- if(running||pending)return;
+ if(running||pending||presetMode)return;
  if(selectedZones.includes(index)){
    if(selectedZones.length===1){say('練習する場所は1か所以上選んでください。');return}
    selectedZones=selectedZones.filter(i=>i!==index);
@@ -142,7 +167,7 @@ function toggleZone(index){
  updateSettings();
 }
 zones.forEach((zone,index)=>{zone.onclick=()=>toggleZone(index)});
-$('select-all').onclick=()=>{if(running||pending)return;selectedZones=[...allZones];updateSettings()};
+$('select-all').onclick=()=>{if(running||pending||presetMode)return;selectedZones=[...allZones];updateSettings()};
 for(let i=1;i<=12;i++){const o=document.createElement('option');o.value=i;o.textContent=i+' セット';$('sets').append(o)}
 $('sets').value='3';
 for(const id of inputs){const input=$(id);if(saved[id]!==undefined){if(input.type==='checkbox') input.checked=!!saved[id];else input.value=saved[id]}input.addEventListener('input',updateSettings);input.addEventListener('change',updateSettings)}
@@ -152,12 +177,12 @@ function fmt(sec){sec=Math.max(0,Math.ceil(sec));return String(Math.floor(sec/60
 function formatLength(sec){return sec>=60?Math.floor(sec/60)+'分 '+(sec%60)+'秒':sec+'秒'}
 function updateSettings(){
  const s=readSettings();for(const id of ['interval','rear','duration','rest']){const el=$(id);el.style.setProperty('--pct',((s[id]-Number(el.min))/(Number(el.max)-Number(el.min))*100)+'%');$(id+'-value').textContent=(id==='interval'||id==='rear')?s[id].toFixed(1):s[id]}
- $('rear-setting').hidden=!s.split;$('interval-label').textContent=s.split?'点滅間隔（前方・横）':'点滅間隔';
+ $('rear-setting').hidden=!s.split;$('interval-label').textContent=s.split?(presetMode==='short'?'点滅間隔（前方）':'点滅間隔（前方・横）'):'点滅間隔';
  $('sets-value').textContent=s.sets;$('decrease').disabled=s.sets<=1;$('increase').disabled=s.sets>=12;
  $('total').textContent=formatLength(s.sets*s.duration+(s.sets-1)*s.rest);
  $('camera-note').hidden=!s.record;syncZoneSelection();
  if(!running){$('set-display').textContent='1 / '+s.sets;$('time-display').textContent=fmt(s.duration)}
- try{localStorage.setItem('footwork-v1',JSON.stringify(s))}catch{}
+ try{localStorage.setItem('footwork-v1',JSON.stringify(presetMode&&manualSettings?{...s,...manualSettings}:s))}catch{}
 }
 $('decrease').onclick=()=>{$('sets').value=Math.max(1,Number($('sets').value)-1);updateSettings()};
 $('increase').onclick=()=>{$('sets').value=Math.min(12,Number($('sets').value)+1);updateSettings()};
