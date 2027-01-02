@@ -328,7 +328,7 @@ const trimVideo=$('playback');
 trimVideo.addEventListener('loadedmetadata',()=>{
  if(trimmed||!originalTrimBlob)return;
  const d=trimVideo.duration;
- if(Number.isFinite(d)){trimDuration=d;if(!$('trim-panel').hidden)showTrim(d);}
+ if(Number.isFinite(d)&&d>0){showTrim(d);}
 });
 function showTrim(d){trimDuration=d;$('trim-panel').hidden=false;$('trim-start').max=d;$('trim-end').max=d;$('trim-start').value=0;$('trim-end').value=Math.min(30,d);}
 function trimRange(){const a=Number($('trim-start').value),b=Number($('trim-end').value);if(!Number.isFinite(a)||!Number.isFinite(b)||a<0||b>trimDuration||b<=a||b-a>30)throw Error('30秒を超える動画は送れません。30秒以内に切り取ってください。');return [a,b];}
