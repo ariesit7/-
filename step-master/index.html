@@ -85,6 +85,7 @@ button:not(.zone):disabled, a.btn[aria-disabled="true"] { opacity:.48; }
 #stop{background:#3c292b !important;color:#ffc0b8 !important;border:1px solid #8a4240 !important;}
  .start-pair{display:grid;grid-template-columns:1fr 1fr;gap:8px}.start-pair .btn{width:100%;min-width:0;height:100%;padding-inline:4px;font-size:clamp(11px,2vw,15px)}#gesture-guide{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}.gesture-wait .camera{width:min(100%,320px);max-height:35dvh}.gesture-wait #pause{display:none}.overlay-sub{white-space:pre-line}
 #download, #send-form-lab { opacity: 0.5; }
+#trim-save:not(.trim-changed){opacity:0.5;}
 </style>
 </head>
 <body>
@@ -347,12 +348,16 @@ trimVideo.addEventListener('loadedmetadata',()=>{
  if(Number.isFinite(d)&&d>0){showTrim(d);}
 });
 function trimTenths(n){return (Math.trunc(n*10)/10).toFixed(1);}
-function showTrim(d){trimDuration=d;$('trim-panel').hidden=false;$('trim-start').max=trimTenths(d);$('trim-end').max=trimTenths(d);$('trim-start').value='0.0';$('trim-end').value=trimTenths(Math.min(30,d));}
-for(const id of ['trim-start','trim-end'])$(id).addEventListener('change',()=>{const el=$(id);if(el.value!==''&&Number.isFinite(Number(el.value)))el.value=trimTenths(Number(el.value));});
+let trimInitialStart=0,trimInitialEnd=30;
+function updateTrimButton(){const a=$('trim-start'),b=$('trim-end'),x=Number(a.value),y=Number(b.value);const valid=a.value!==''&&b.value!==''&&Number.isFinite(x)&&Number.isFinite(y)&&x>=trimInitialStart&&y<=trimInitialEnd&&x<y&&(x>trimInitialStart||y<trimInitialEnd);$('trim-save').classList.toggle('trim-changed',valid);return valid;}
+function showTrim(d){trimDuration=d;$('trim-panel').hidden=false;$('trim-start').max=trimTenths(d);$('trim-end').max=trimTenths(d);$('trim-start').value='0.0';$('trim-end').value=trimTenths(Math.min(30,d));trimInitialStart=Number($('trim-start').value);trimInitialEnd=Number($('trim-end').value);updateTrimButton();}
+for(const id of ['trim-start','trim-end'])$(id).addEventListener('change',()=>{const el=$(id);if(el.value!==''&&Number.isFinite(Number(el.value)))el.value=trimTenths(Number(el.value));updateTrimButton();});
+for(const id of ['trim-start','trim-end'])$(id).addEventListener('input',updateTrimButton);
 function trimRange(){const a=Number($('trim-start').value),rawEnd=Number($('trim-end').value),b=rawEnd===Number(trimTenths(trimDuration))?Math.min(rawEnd,trimDuration):rawEnd;if(!Number.isFinite(a)||!Number.isFinite(b)||a<0||b>trimDuration||b<=a)throw Error('切り取りの開始・終了位置を確認してください。');return [a,b];}
 trimVideo.addEventListener('timeupdate',()=>{if(previewEnd!==null&&trimVideo.currentTime>=previewEnd){trimVideo.pause();previewEnd=null;}});
 $('trim-original').onclick=()=>{if(trimBusy||!originalTrimBlob)return;trimmed=false;$('trim-original').hidden=true;$('trim-start').disabled=$('trim-end').disabled=$('trim-save').disabled=false;exposeRecording(originalTrimBlob,originalTrimName)};
 $('trim-save').onclick=async()=>{
+ if(!updateTrimButton())return;
  if(trimBusy||trimmed||!originalTrimBlob)return;
  let v,canvas,output,rec,raf,url;
  try{
