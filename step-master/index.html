@@ -117,7 +117,7 @@ body:not(.training) .status > .preset-controls{margin-inline-start:16px}
 <p class="footer-note">開始7秒前からカウントダウンします。音量を確認して、十分なスペースで練習してください。</p>
 </aside>
 </main>
-<section class="result" id="result"><h2 id="result-title">練習完了！</h2><p id="result-text"></p><video id="playback" controls playsinline></video><div id="trim-panel" hidden style="margin:12px 0"><p>30秒を超える録画から、保存する区間を選べます（最大30秒）。</p><label>開始（秒） <input id="trim-start" type="number" min="0" step="0.1" value="0"></label> <label>終了（秒） <input id="trim-end" type="number" min="0" step="0.1" value="30"></label><div class="row" style="margin-top:10px"><button id="trim-preview" class="btn secondary">区間を確認</button><button id="trim-save" class="btn">切り取る</button><button id="trim-original" class="btn secondary" hidden>元の動画に戻す</button></div></div><p id="record-status" role="status" hidden></p><div class="row"><button type="button" id="share-video" class="btn" hidden>写真・動画に保存</button><a id="download" class="btn secondary" hidden>動画ファイルを保存</a><button id="reset" class="btn secondary">設定に戻る</button></div></section>
+<section class="result" id="result"><h2 id="result-title">練習完了！</h2><p id="result-text"></p><video id="playback" controls playsinline></video><div id="trim-panel" hidden style="margin:12px 0"><p>30秒を超える録画から、保存する区間を選べます（最大30秒）。</p><label>開始（秒） <input id="trim-start" type="number" min="0" step="0.1" value="0"></label> <label>終了（秒） <input id="trim-end" type="number" min="0" step="0.1" value="30"></label><div class="row" style="margin-top:10px"><button id="trim-preview" class="btn secondary">区間を確認</button><button id="trim-save" class="btn">切り取る</button><button id="trim-original" class="btn secondary" hidden>元の動画に戻す</button></div></div><p id="record-status" role="status" hidden></p><div class="row"><button type="button" id="share-video" class="btn" hidden>写真・動画に保存</button><a id="download" class="btn secondary" hidden>動画ファイルを保存</a><button id="send-form-lab" class="btn" hidden>フォームラボに送る</button><button id="reset" class="btn secondary">設定に戻る</button></div></section>
 </div>
 <div id="toast" class="toast" role="status" hidden></div>
 <dialog id="mode-dialog" class="mode-dialog" aria-labelledby="mode-help-title"><h2 id="mode-help-title">練習モードの説明</h2><h3>オールロング</h3><p>すべて相手のコート奥へ返す想定で、常に正面スタンスで構えます。赤い点滅で表示されます。</p><h3>オールショート</h3><p>すべてネット前へ返す想定で、常に縦スタンスで構えます。ライムグリーンの点滅で表示されます。</p><h3>ゲームモード</h3><p>ロングとショートがランダムに組み合わされ、実戦に近い判断力とフットワークを鍛えるモードです。赤い点滅のときは相手のコート奥へ返す想定なので、正面スタンスで構えます。ライムグリーンの点滅のときはネット前へ返す想定なので、縦スタンスで構えます。</p><h3>難易度</h3><p>ノーマル・ハイ・トップの順に点滅間隔が短くなります。すべてのモードをオフにすると手動設定で練習できます。</p><form method="dialog"><button>閉じる</button></form></dialog>
@@ -280,13 +280,14 @@ function canShareRecording(){
  if(!recordingFile||typeof navigator.share!=='function')return false;
  try{return typeof navigator.canShare!=='function'||navigator.canShare({files:[recordingFile]})}catch{return false}
 }
-function clearRecording(){resetTrim();if(recordingURL){URL.revokeObjectURL(recordingURL);recordingURL=null}recordingFile=null;$('playback').removeAttribute('src');$('playback').load();$('playback').style.display='none';$('download').hidden=true;$('download').removeAttribute('href');$('share-video').hidden=true;$('share-video').disabled=false;recordStatus()}
+function clearRecording(){resetTrim();$('send-form-lab').hidden=true;if(recordingURL){URL.revokeObjectURL(recordingURL);recordingURL=null}recordingFile=null;$('playback').removeAttribute('src');$('playback').load();$('playback').style.display='none';$('download').hidden=true;$('download').removeAttribute('href');$('share-video').hidden=true;$('share-video').disabled=false;recordStatus()}
 function exposeRecording(blob,name){
  if(recordingURL)URL.revokeObjectURL(recordingURL);
  recordingURL=URL.createObjectURL(blob);
  const v=$('playback');v.src=recordingURL;v.style.display='block';
  const d=$('download');d.href=recordingURL;d.download=name;d.hidden=false;
  try{recordingFile=new File([blob],name,{type:blob.type,lastModified:Date.now()})}catch{recordingFile=null}
+ $('send-form-lab').hidden=false;
  const supported=canShareRecording();$('share-video').hidden=!supported;
  recordStatus(supported?'「写真・動画に保存」を押して、共有メニューから「ビデオを保存」や写真・ギャラリーへの保存を選んでください。項目がなければ動画ファイルを保存して写真アプリへ追加できます。':'このブラウザでは動画の直接共有に対応していません。「動画ファイルを保存」を押し、写真・ギャラリーアプリへ追加してください。');
 }
@@ -303,6 +304,19 @@ async function shareRecording(){
  }finally{b.disabled=false}
 }
 $('share-video').onclick=shareRecording;
+$('send-form-lab').onclick=async()=>{
+ if(!recordingFile||trimBusy)return;
+ if(!$('trim-panel').hidden&&!trimmed){recordStatus('先に動画を30秒以内に切り取ってください。');return;}
+ const button=$('send-form-lab');button.disabled=true;
+ try{
+ const db=await new Promise((ok,no)=>{const q=indexedDB.open('step-master-transfer',1);q.onupgradeneeded=()=>q.result.createObjectStore('videos');q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)});
+ const key=Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);
+ const duration=$('playback').duration;
+ await new Promise((ok,no)=>{const tx=db.transaction('videos','readwrite');tx.objectStore('videos').put({blob:recordingFile,name:recordingFile.name,duration:Number.isFinite(duration)?duration:null},key);tx.oncomplete=ok;tx.onerror=()=>no(tx.error);tx.onabort=()=>no(tx.error)});
+ db.close();location.href='https://ariesit7.github.io/form-lab/?stepTransfer='+encodeURIComponent(key);
+ }catch(e){recordStatus('動画を転送できませんでした。動画ファイルを保存してフォームラボで開いてください。');}finally{button.disabled=false;}
+};
+
 
 let originalTrimBlob=null,originalTrimName='',trimDuration=0,trimBusy=false,previewEnd=null,trimmed=false;
 function resetTrim(){originalTrimBlob=null;originalTrimName='';trimDuration=0;previewEnd=null;trimmed=false;$('trim-panel').hidden=true;$('trim-original').hidden=true;}
