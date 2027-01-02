@@ -346,9 +346,10 @@ trimVideo.addEventListener('loadedmetadata',()=>{
  const d=trimVideo.duration;
  if(Number.isFinite(d)&&d>0){showTrim(d);}
 });
-function showTrim(d){trimDuration=d;$('trim-panel').hidden=false;$('trim-start').max=d.toFixed(1);$('trim-end').max=d.toFixed(1);$('trim-start').value='0.0';$('trim-end').value=Math.min(30,d).toFixed(1);}
-for(const id of ['trim-start','trim-end'])$(id).addEventListener('change',()=>{const el=$(id);if(el.value!==''&&Number.isFinite(Number(el.value)))el.value=Number(el.value).toFixed(1);});
-function trimRange(){const a=Number($('trim-start').value),rawEnd=Number($('trim-end').value),b=rawEnd===Number(trimDuration.toFixed(1))?Math.min(rawEnd,trimDuration):rawEnd;if(!Number.isFinite(a)||!Number.isFinite(b)||a<0||b>trimDuration||b<=a)throw Error('切り取りの開始・終了位置を確認してください。');return [a,b];}
+function trimTenths(n){return (Math.trunc(n*10)/10).toFixed(1);}
+function showTrim(d){trimDuration=d;$('trim-panel').hidden=false;$('trim-start').max=trimTenths(d);$('trim-end').max=trimTenths(d);$('trim-start').value='0.0';$('trim-end').value=trimTenths(Math.min(30,d));}
+for(const id of ['trim-start','trim-end'])$(id).addEventListener('change',()=>{const el=$(id);if(el.value!==''&&Number.isFinite(Number(el.value)))el.value=trimTenths(Number(el.value));});
+function trimRange(){const a=Number($('trim-start').value),rawEnd=Number($('trim-end').value),b=rawEnd===Number(trimTenths(trimDuration))?Math.min(rawEnd,trimDuration):rawEnd;if(!Number.isFinite(a)||!Number.isFinite(b)||a<0||b>trimDuration||b<=a)throw Error('切り取りの開始・終了位置を確認してください。');return [a,b];}
 trimVideo.addEventListener('timeupdate',()=>{if(previewEnd!==null&&trimVideo.currentTime>=previewEnd){trimVideo.pause();previewEnd=null;}});
 $('trim-original').onclick=()=>{if(trimBusy||!originalTrimBlob)return;trimmed=false;$('trim-original').hidden=true;$('trim-start').disabled=$('trim-end').disabled=$('trim-save').disabled=false;exposeRecording(originalTrimBlob,originalTrimName)};
 $('trim-save').onclick=async()=>{
