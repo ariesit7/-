@@ -381,11 +381,26 @@ function clearGesture(){gestureWaiting=false;cancelAnimationFrame(gestureFrame);
 function circleOK(p,scale){if(p.length<6)return false;const dt=p.at(-1).t-p[0].t;if(dt<500||dt>2500)return false;const xs=p.map(q=>q.x),ys=p.map(q=>q.y),w=Math.max(...xs)-Math.min(...xs),h=Math.max(...ys)-Math.min(...ys);if(w<scale*.45||h<scale*.50||w>scale*1.6||h>scale*1.6||w/h<.55||w/h>1.7)return false;const cx=(Math.max(...xs)+Math.min(...xs))/2,cy=(Math.max(...ys)+Math.min(...ys))/2;let turn=0,travel=0;for(let i=1;i<p.length;i++){let d=Math.atan2(p[i].y-cy,p[i].x-cx)-Math.atan2(p[i-1].y-cy,p[i-1].x-cx);d=Math.atan2(Math.sin(d),Math.cos(d));turn+=d;travel+=Math.abs(d)}return Math.abs(turn)>5.0&&Math.abs(turn)/travel>.70&&Math.hypot(p[0].x-p.at(-1).x,p[0].y-p.at(-1).y)<scale*.40}
 async function gestureStart(){
  if(running||pending||gestureWaiting)return;pending=true;gestureWaiting=true;const token=++sessionToken;options=readSettings();$('start').disabled=$('gesture-start').disabled=true;setMessage('');
- try{await initAudio();await prepareCamera(options.record);if(token!==sessionToken){stopStream();return}clearRecording();$('result').classList.remove('visible');document.body.classList.add('training','gesture-wait');$('camera').classList.add('visible');$('rec-badge').textContent='待機';$('phase').textContent='ジェスチャー待機';$('stop').textContent='キャンセル';overlay('円を描く','左右どちらかの手で大きく一周');window.scrollTo(0,0);
+ try{await initAudio();await prepareCamera(options.record);if(token!==sessionToken){stopStream();return}clearRecording();$('result').classList.remove('visible');document.body.classList.add('training','gesture-wait');$('camera').classList.add('visible');$('rec-badge').textContent='待機';$('phase').textContent='ジェスチャー待機';$('stop').textContent='キャンセル';overlay('認識テスト','右手首：赤 ／ 左手首：青');window.scrollTo(0,0);
  const m=await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.22-rc.20250304/+esm');const files=await m.FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.22-rc.20250304/wasm');const model=await m.PoseLandmarker.createFromOptions(files,{baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/latest/pose_landmarker_lite.task'},runningMode:'VIDEO',numPoses:4});if(token!==sessionToken){model.close();return}gestureModel=model;
  const v=$('preview'),c=$('gesture-guide'),ctx=c.getContext('2d');c.hidden=false;let lock=null,paths=[[],[]],last=-1;
- function loop(t){if(!gestureWaiting||token!==sessionToken)return;try{if(v.readyState>=2&&v.currentTime!==last){last=v.currentTime;const W=v.videoWidth,H=v.videoHeight;c.width=c.clientWidth;c.height=c.clientHeight;const f=Math.min(c.width/W,c.height/H),ox=(c.width-W*f)/2,oy=(c.height-H*f)/2;const poses=model.detectForVideo(v,t).landmarks;const pt=q=>({x:(1-q.x)*W,y:q.y*H});const candidates=poses.filter(p=>[0,11,12,23,24].every(i=>(p[i].visibility??1)>.35)).map(p=>{const a=pt(p[23]),b=pt(p[24]),n=pt(p[0]);return {p,x:(a.x+b.x)/2,y:(a.y+b.y)/2,scale:Math.abs((a.y+b.y)/2-n.y)*1.15,head:n.y}}).filter(q=>q.scale>25);
- if(!lock&&candidates.length===1)lock=candidates[0];let q=lock&&candidates.sort((a,b)=>Math.hypot(a.x-lock.x,a.y-lock.y)-Math.hypot(b.x-lock.x,b.y-lock.y))[0];if(q&&Math.hypot(q.x-lock.x,q.y-lock.y)<lock.scale*.35&&q.scale/lock.scale>.7&&q.scale/lock.scale<1.4){lock=q;let hit=false;for(let j=0;j<2;j++){const wrist=q.p[j?16:15],side=pt(q.p[j?12:11]).x<q.x?-1:1,sz=q.scale,x=side<0?q.x-sz:q.x,y=q.y-sz;ctx.fillStyle='rgba(190,245,80,.13)';ctx.strokeStyle='#c8f65c';ctx.lineWidth=2;ctx.fillRect(ox+x*f,oy+y*f,sz*f,sz*f);ctx.strokeRect(ox+x*f,oy+y*f,sz*f,sz*f);const p=pt(wrist);if((wrist.visibility??1)>.35){paths[j].push({...p,t});paths[j]=paths[j].filter(z=>t-z.t<=2500);for(let k=0;k<paths[j].length-5;k++)if(circleOK(paths[j].slice(k),sz)){hit=true;break}}else if(paths[j].length&&t-paths[j].at(-1).t>250)paths[j]=[];ctx.beginPath();paths[j].forEach((z,i)=>i?ctx.lineTo(ox+z.x*f,oy+z.y*f):ctx.moveTo(ox+z.x*f,oy+z.y*f));ctx.stroke();if((wrist.visibility??1)>.35){ctx.beginPath();ctx.arc(ox+p.x*f,oy+p.y*f,5,0,Math.PI*2);ctx.fillStyle=j?'#ffb347':'#00e5ff';ctx.fill()}}if(hit){clearGesture();$('stop').textContent='終了する';running=true;paused=false;setNum=1;completedSets=0;cueCount=0;lastZone=-1;if(options.record&&recorder){recorder.start(1000);$('rec-badge').textContent='REC'}else stopStream();beginWork(performance.now());frame=requestAnimationFrame(tick);void requestWakeLock();return}}else paths=[[],[]];}gestureFrame=requestAnimationFrame(loop)}catch(e){cancelGesture();setMessage('ジェスチャー認識エラー：'+e.message)}}
+ function loop(t){
+ if(!gestureWaiting||token!==sessionToken)return;
+ try{
+ if(v.readyState>=2&&v.videoWidth&&v.videoHeight&&v.currentTime!==last){
+ last=v.currentTime;const W=v.videoWidth,H=v.videoHeight;
+ c.width=c.clientWidth;c.height=c.clientHeight;
+ const f=Math.min(c.width/W,c.height/H),ox=(c.width-W*f)/2,oy=(c.height-H*f)/2;
+ const poses=model.detectForVideo(v,t).landmarks;
+ for(const pose of poses){
+ for(const [i,color] of [[16,'#ff3333'],[15,'#3399ff']]){
+ const p=pose[i];if(!p||!Number.isFinite(p.x)||!Number.isFinite(p.y)||(p.visibility??1)<.2)continue;
+ ctx.beginPath();ctx.arc(ox+(1-p.x)*W*f,oy+p.y*H*f,7,0,Math.PI*2);ctx.fillStyle=color;ctx.fill();ctx.strokeStyle='#fff';ctx.lineWidth=1.5;ctx.stroke();
+ }}
+ }
+ gestureFrame=requestAnimationFrame(loop);
+ }catch(e){cancelGesture();setMessage('手首認識エラー：'+e.message)}
+ }
  gestureFrame=requestAnimationFrame(loop);
  }catch(e){if(token===sessionToken){cancelGesture();setMessage('ジェスチャー開始に失敗しました：'+e.message)}}finally{if(token===sessionToken){pending=false;syncZoneSelection();$('start').disabled=$('gesture-start').disabled=gestureWaiting||running}}
 }
