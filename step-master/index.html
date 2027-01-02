@@ -75,6 +75,8 @@ body:not(.training) .status > .preset-controls{margin-inline-start:16px}
 button:not(.zone), a.btn { background:var(--lime) !important; color:#14271d !important; border-color:var(--lime) !important; }
 .result .btn, .result .btn.secondary { background:var(--lime) !important; color:#14271d !important; border:0 !important; border-radius:12px; font-weight:900; font-size:17px; min-height:54px; padding:15px 12px; }
 button:not(.zone):disabled, a.btn[aria-disabled="true"] { opacity:.48; }
+
+#trim-working{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:100;background:#14271d;color:var(--lime);border:2px solid var(--lime);border-radius:14px;padding:22px 32px;font-size:22px;font-weight:900;box-shadow:0 0 0 100vmax #0009;pointer-events:none}#trim-working[hidden]{display:none}
 </style>
 </head>
 <body>
@@ -122,7 +124,7 @@ button:not(.zone):disabled, a.btn[aria-disabled="true"] { opacity:.48; }
 <p class="footer-note">開始7秒前からカウントダウンします。音量を確認して、十分なスペースで練習してください。</p>
 </aside>
 </main>
-<section class="result" id="result"><h2 id="result-title">練習完了！</h2><p id="result-text"></p><video id="playback" controls playsinline></video><div id="trim-panel" hidden style="margin:12px 0"><p>保存する区間を選べます。</p><label>開始（秒） <input id="trim-start" type="number" min="0" step="0.1" value="0"></label> <label>終了（秒） <input id="trim-end" type="number" min="0" step="0.1" value="30"></label><div class="row" style="margin-top:10px"><button id="trim-preview" class="btn secondary">区間を確認</button><button id="trim-save" class="btn">切り取る</button><button id="trim-original" class="btn secondary" hidden>元の動画に戻す</button></div></div><p id="record-status" role="status" hidden></p><div class="row"><button type="button" id="share-video" class="btn" hidden>写真・動画に保存</button><a id="download" class="btn secondary" hidden>動画ファイルを保存</a><button id="send-form-lab" class="btn" hidden>フォームラボで分析する</button><button id="reset" class="btn secondary">設定に戻る</button></div></section>
+<section class="result" id="result"><h2 id="result-title">練習完了！</h2><p id="result-text"></p><video id="playback" controls playsinline></video><div id="trim-panel" hidden style="margin:12px 0"><p>保存する区間を選べます。</p><label>開始（秒） <input id="trim-start" type="number" min="0" step="0.1" value="0"></label> <label>終了（秒） <input id="trim-end" type="number" min="0" step="0.1" value="30"></label><div class="row" style="margin-top:10px"><button id="trim-preview" class="btn secondary">区間を確認</button><button id="trim-save" class="btn">切り取る</button><button id="trim-original" class="btn secondary" hidden>元の動画に戻す</button></div></div><div id="trim-working" role="status" hidden>切り取り中…</div><p id="record-status" role="status" hidden></p><div class="row"><button type="button" id="share-video" class="btn" hidden>写真・動画に保存</button><a id="download" class="btn secondary" hidden>動画ファイルを保存</a><button id="send-form-lab" class="btn" hidden>フォームラボで分析する</button><button id="reset" class="btn secondary">設定に戻る</button></div></section>
 </div>
 <div id="toast" class="toast" role="status" hidden></div>
 <dialog id="mode-dialog" class="mode-dialog" aria-labelledby="mode-help-title"><h2 id="mode-help-title">練習モードの説明</h2><h3>オールロング</h3><p>すべて相手のコート奥へ返す想定で、常に正面スタンスで構えます。赤い点滅で表示されます。</p><h3>オールショート</h3><p>すべてネット前へ返す想定で、常に縦スタンスで構えます。ライムグリーンの点滅で表示されます。</p><h3>ゲームモード</h3><p>ロングとショートがランダムに組み合わされ、実戦に近い判断力とフットワークを鍛えるモードです。赤い点滅のときは相手のコート奥へ返す想定なので、正面スタンスで構えます。ライムグリーンの点滅のときはネット前へ返す想定なので、縦スタンスで構えます。</p><h3>難易度</h3><p>ノーマル・ハイ・トップの順に点滅間隔が短くなります。すべてのモードをオフにすると手動設定で練習できます。</p><form method="dialog"><button>閉じる</button></form></dialog>
@@ -344,7 +346,7 @@ $('trim-save').onclick=async()=>{
  if(trimBusy||trimmed||!originalTrimBlob)return;
  let v,canvas,output,rec,raf,url;
  try{
- const [a,b]=trimRange();trimBusy=true;previewEnd=null;trimVideo.pause();
+ const [a,b]=trimRange();trimBusy=true;$('trim-working').hidden=false;previewEnd=null;trimVideo.pause();
  for(const id of ['trim-save','trim-preview','trim-start','trim-end','start','reset'])$(id).disabled=true;
  recordStatus('切り取り中です。画面を開いたままお待ちください。');
  v=document.createElement('video');v.muted=true;v.playsInline=true;v.preload='auto';url=URL.createObjectURL(originalTrimBlob);
@@ -363,7 +365,7 @@ $('trim-save').onclick=async()=>{
  trimmedDuration=Math.round((b-a)*1000000)/1000000;trimmed=true;exposeRecording(blob,originalTrimName.replace(/\.[^.]+$/,'')+'-trim.'+(type.includes('mp4')?'mp4':'webm'));$('trim-original').hidden=false;
  recordStatus('切り取りが完了しました。保存ボタンで保存できます。');
  }catch(e){if(e.message.includes('30秒を超える動画は送れません'))alert(e.message);recordStatus(e.message+' 元の動画はそのまま保存できます。');}
- finally{if(raf)cancelAnimationFrame(raf);if(v)v.pause();if(rec&&rec.state!=='inactive')rec.stop();if(output)output.getTracks().forEach(t=>t.stop());if(url)URL.revokeObjectURL(url);trimBusy=false;for(const id of ['trim-save','trim-preview','trim-start','trim-end'])$(id).disabled=trimmed;$('start').disabled=$('reset').disabled=false;}
+ finally{$('trim-working').hidden=true;if(raf)cancelAnimationFrame(raf);if(v)v.pause();if(rec&&rec.state!=='inactive')rec.stop();if(output)output.getTracks().forEach(t=>t.stop());if(url)URL.revokeObjectURL(url);trimBusy=false;for(const id of ['trim-save','trim-preview','trim-start','trim-end'])$(id).disabled=trimmed;$('start').disabled=$('reset').disabled=false;}
  if(trimmed&&sendAfterTrim){sendAfterTrim=false;recordStatus('切り取り完了。「フォームラボで分析する」を押すと新しいタブで開きます。');}
 };
 
