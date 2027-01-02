@@ -307,8 +307,8 @@ $('share-video').onclick=shareRecording;
 $('send-form-lab').onclick=async()=>{
  if(!recordingFile||trimBusy)return;
  const durationNow=Number.isFinite($('playback').duration)?$('playback').duration:trimDuration;
- if(!trimmed&&!(durationNow>0)){recordStatus('動画の長さを確認できません。読み込み後にもう一度お試しください。');return;}
- if(durationNow>30){if(trimmed){alert('30秒を超える動画は送れません。30秒以内に切り取ってください。');return;}sendAfterTrim=true;showTrim(durationNow);$('trim-panel').scrollIntoView({behavior:'smooth',block:'center'});$('trim-start').focus({preventScroll:true});recordStatus('30秒以内の区間を指定してください。切り取り後に「フォームラボで分析する」を押してください。');return;}
+ if(!(durationNow>0)){recordStatus('動画の長さを確認できません。読み込み後にもう一度お試しください。');return;}
+ if(durationNow>30){alert('30秒を超える動画は送れません。30秒以内に切り取ってください。');if(trimmed)return;sendAfterTrim=true;showTrim(durationNow);$('trim-panel').scrollIntoView({behavior:'smooth',block:'center'});$('trim-start').focus({preventScroll:true});recordStatus('30秒以内の区間を指定してください。切り取り後に「フォームラボで分析する」を押してください。');return;}
  const tab=window.open('about:blank','_blank');
  if(!tab){recordStatus('新しいタブを開けませんでした。ポップアップを許可して、もう一度お試しください。');return;}
  const button=$('send-form-lab');button.disabled=true;
