@@ -308,15 +308,17 @@ $('send-form-lab').onclick=async()=>{
  if(!recordingFile||trimBusy)return;
  const durationNow=Number.isFinite($('playback').duration)?$('playback').duration:trimDuration;
  if(!trimmed&&!(durationNow>0)){recordStatus('動画の長さを確認できません。読み込み後にもう一度お試しください。');return;}
- if(durationNow>30){if(trimmed){alert('30秒を超える動画は送れません。30秒以内に切り取ってください。');return;}sendAfterTrim=true;showTrim(durationNow);$('trim-panel').scrollIntoView({behavior:'smooth',block:'center'});$('trim-start').focus({preventScroll:true});recordStatus('30秒以内の区間を指定してください。切り取り後にフォームラボを開きます。');return;}
+ if(durationNow>30){if(trimmed){alert('30秒を超える動画は送れません。30秒以内に切り取ってください。');return;}sendAfterTrim=true;showTrim(durationNow);$('trim-panel').scrollIntoView({behavior:'smooth',block:'center'});$('trim-start').focus({preventScroll:true});recordStatus('30秒以内の区間を指定してください。切り取り後に「フォームラボで分析する」を押してください。');return;}
+ const tab=window.open('about:blank','_blank');
+ if(!tab){recordStatus('新しいタブを開けませんでした。ポップアップを許可して、もう一度お試しください。');return;}
  const button=$('send-form-lab');button.disabled=true;
  try{
  const db=await new Promise((ok,no)=>{const q=indexedDB.open('step-master-transfer',1);q.onupgradeneeded=()=>q.result.createObjectStore('videos');q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)});
  const key=Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);
  const duration=$('playback').duration;
  await new Promise((ok,no)=>{const tx=db.transaction('videos','readwrite');tx.objectStore('videos').put({blob:recordingFile,name:recordingFile.name,duration:Number.isFinite(duration)?duration:null},key);tx.oncomplete=ok;tx.onerror=()=>no(tx.error);tx.onabort=()=>no(tx.error)});
- db.close();location.href='https://ariesit7.github.io/form-lab/?stepTransfer='+encodeURIComponent(key);
- }catch(e){recordStatus('動画を転送できませんでした。動画ファイルを保存してフォームラボで開いてください。');}finally{button.disabled=false;}
+ db.close();tab.location.href='https://ariesit7.github.io/form-lab/?stepTransfer='+encodeURIComponent(key);
+ }catch(e){if(!tab.closed)tab.close();recordStatus('動画を転送できませんでした。動画ファイルを保存してフォームラボで開いてください。');}finally{button.disabled=false;}
 };
 
 
@@ -357,7 +359,7 @@ $('trim-save').onclick=async()=>{
  recordStatus('切り取りが完了しました。保存ボタンで保存できます。');
  }catch(e){if(e.message.includes('30秒を超える動画は送れません'))alert(e.message);recordStatus(e.message+' 元の動画はそのまま保存できます。');}
  finally{if(raf)cancelAnimationFrame(raf);if(v)v.pause();if(rec&&rec.state!=='inactive')rec.stop();if(output)output.getTracks().forEach(t=>t.stop());if(url)URL.revokeObjectURL(url);trimBusy=false;for(const id of ['trim-save','trim-preview','trim-start','trim-end'])$(id).disabled=trimmed;$('start').disabled=$('reset').disabled=false;}
- if(trimmed&&sendAfterTrim){sendAfterTrim=false;await $('send-form-lab').onclick();}
+ if(trimmed&&sendAfterTrim){sendAfterTrim=false;recordStatus('切り取り完了。「フォームラボで分析する」を押すと新しいタブで開きます。');}
 };
 
 async function start(){
