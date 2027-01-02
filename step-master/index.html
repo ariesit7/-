@@ -306,7 +306,7 @@ async function shareRecording(){
 $('share-video').onclick=shareRecording;
 $('send-form-lab').onclick=async()=>{
  if(!recordingFile||trimBusy)return;
- const durationNow=Number.isFinite($('playback').duration)?$('playback').duration:trimDuration;
+ const durationNow=trimmed?trimmedDuration:(Number.isFinite($('playback').duration)?$('playback').duration:trimDuration);
  if(!(durationNow>0)){recordStatus('動画の長さを確認できません。読み込み後にもう一度お試しください。');return;}
  if(durationNow>30){alert('30秒を超える動画は送れません。30秒以内に切り取ってください。');if(trimmed)return;sendAfterTrim=true;showTrim(durationNow);$('trim-panel').scrollIntoView({behavior:'smooth',block:'center'});$('trim-start').focus({preventScroll:true});recordStatus('30秒以内の区間を指定してください。切り取り後に「フォームラボで分析する」を押してください。');return;}
  const tab=window.open('about:blank','_blank');
@@ -315,15 +315,15 @@ $('send-form-lab').onclick=async()=>{
  try{
  const db=await new Promise((ok,no)=>{const q=indexedDB.open('step-master-transfer',1);q.onupgradeneeded=()=>q.result.createObjectStore('videos');q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)});
  const key=Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);
- const duration=$('playback').duration;
+ const duration=durationNow;
  await new Promise((ok,no)=>{const tx=db.transaction('videos','readwrite');tx.objectStore('videos').put({blob:recordingFile,name:recordingFile.name,duration:Number.isFinite(duration)?duration:null},key);tx.oncomplete=ok;tx.onerror=()=>no(tx.error);tx.onabort=()=>no(tx.error)});
  db.close();tab.location.href='https://ariesit7.github.io/form-lab/?stepTransfer='+encodeURIComponent(key);
  }catch(e){if(!tab.closed)tab.close();recordStatus('動画を転送できませんでした。動画ファイルを保存してフォームラボで開いてください。');}finally{button.disabled=false;}
 };
 
 
-let originalTrimBlob=null,originalTrimName='',trimDuration=0,trimBusy=false,previewEnd=null,trimmed=false,sendAfterTrim=false;
-function resetTrim(){sendAfterTrim=false;originalTrimBlob=null;originalTrimName='';trimDuration=0;previewEnd=null;trimmed=false;$('trim-panel').hidden=true;$('trim-original').hidden=true;}
+let originalTrimBlob=null,originalTrimName='',trimDuration=0,trimBusy=false,previewEnd=null,trimmed=false,sendAfterTrim=false,trimmedDuration=0;
+function resetTrim(){trimmedDuration=0;sendAfterTrim=false;originalTrimBlob=null;originalTrimName='';trimDuration=0;previewEnd=null;trimmed=false;$('trim-panel').hidden=true;$('trim-original').hidden=true;}
 const trimVideo=$('playback');
 trimVideo.addEventListener('loadedmetadata',()=>{
  if(trimmed||!originalTrimBlob)return;
@@ -355,7 +355,7 @@ $('trim-save').onclick=async()=>{
  await new Promise(resolve=>{function draw(){if(v.currentTime>=b||v.ended){v.pause();resolve();return;}ctx.drawImage(v,0,0);raf=requestAnimationFrame(draw);}draw();});
  rec.stop();await done;
  const type=(rec.mimeType||parts[0]?.type||'video/webm').split(';')[0];const blob=new Blob(parts,{type});if(!blob.size)throw Error('切り取り動画を作成できませんでした。');
- trimmed=true;exposeRecording(blob,originalTrimName.replace(/\.[^.]+$/,'')+'-trim.'+(type.includes('mp4')?'mp4':'webm'));$('trim-original').hidden=false;
+ trimmedDuration=Math.round((b-a)*1000000)/1000000;trimmed=true;exposeRecording(blob,originalTrimName.replace(/\.[^.]+$/,'')+'-trim.'+(type.includes('mp4')?'mp4':'webm'));$('trim-original').hidden=false;
  recordStatus('切り取りが完了しました。保存ボタンで保存できます。');
  }catch(e){if(e.message.includes('30秒を超える動画は送れません'))alert(e.message);recordStatus(e.message+' 元の動画はそのまま保存できます。');}
  finally{if(raf)cancelAnimationFrame(raf);if(v)v.pause();if(rec&&rec.state!=='inactive')rec.stop();if(output)output.getTracks().forEach(t=>t.stop());if(url)URL.revokeObjectURL(url);trimBusy=false;for(const id of ['trim-save','trim-preview','trim-start','trim-end'])$(id).disabled=trimmed;$('start').disabled=$('reset').disabled=false;}
