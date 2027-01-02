@@ -306,7 +306,9 @@ async function shareRecording(){
 $('share-video').onclick=shareRecording;
 $('send-form-lab').onclick=async()=>{
  if(!recordingFile||trimBusy)return;
- if(!$('trim-panel').hidden&&!trimmed){recordStatus('先に動画を30秒以内に切り取ってください。');return;}
+ const durationNow=Number.isFinite($('playback').duration)?$('playback').duration:trimDuration;
+ if(!trimmed&&!(durationNow>0)){recordStatus('動画の長さを確認できません。読み込み後にもう一度お試しください。');return;}
+ if(!trimmed&&durationNow>30){sendAfterTrim=true;showTrim(durationNow);$('trim-panel').scrollIntoView({behavior:'smooth',block:'center'});$('trim-start').focus({preventScroll:true});recordStatus('30秒以内の区間を指定してください。切り取り後にフォームラボを開きます。');return;}
  const button=$('send-form-lab');button.disabled=true;
  try{
  const db=await new Promise((ok,no)=>{const q=indexedDB.open('step-master-transfer',1);q.onupgradeneeded=()=>q.result.createObjectStore('videos');q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)});
@@ -318,14 +320,15 @@ $('send-form-lab').onclick=async()=>{
 };
 
 
-let originalTrimBlob=null,originalTrimName='',trimDuration=0,trimBusy=false,previewEnd=null,trimmed=false;
-function resetTrim(){originalTrimBlob=null;originalTrimName='';trimDuration=0;previewEnd=null;trimmed=false;$('trim-panel').hidden=true;$('trim-original').hidden=true;}
+let originalTrimBlob=null,originalTrimName='',trimDuration=0,trimBusy=false,previewEnd=null,trimmed=false,sendAfterTrim=false;
+function resetTrim(){sendAfterTrim=false;originalTrimBlob=null;originalTrimName='';trimDuration=0;previewEnd=null;trimmed=false;$('trim-panel').hidden=true;$('trim-original').hidden=true;}
 const trimVideo=$('playback');
 trimVideo.addEventListener('loadedmetadata',()=>{
  if(trimmed||!originalTrimBlob)return;
  const d=trimVideo.duration;
- if(Number.isFinite(d)){trimDuration=d;$('trim-panel').hidden=d<=30;$('trim-start').max=d;$('trim-end').max=d;$('trim-start').value=0;$('trim-end').value=Math.min(30,d);}
+ if(Number.isFinite(d)){trimDuration=d;if(!$('trim-panel').hidden)showTrim(d);}
 });
+function showTrim(d){trimDuration=d;$('trim-panel').hidden=false;$('trim-start').max=d;$('trim-end').max=d;$('trim-start').value=0;$('trim-end').value=Math.min(30,d);}
 function trimRange(){const a=Number($('trim-start').value),b=Number($('trim-end').value);if(!Number.isFinite(a)||!Number.isFinite(b)||a<0||b>trimDuration||b<=a||b-a>30.001)throw Error('開始・終了を確認してください。切り取りは最大30秒です。');return [a,b];}
 trimVideo.addEventListener('timeupdate',()=>{if(previewEnd!==null&&trimVideo.currentTime>=previewEnd){trimVideo.pause();previewEnd=null;}});
 $('trim-preview').onclick=async()=>{try{const [a,b]=trimRange();previewEnd=b;trimVideo.currentTime=a;await trimVideo.play()}catch(e){recordStatus(e.message)}};
@@ -354,6 +357,7 @@ $('trim-save').onclick=async()=>{
  recordStatus('切り取りが完了しました。保存ボタンで保存できます。');
  }catch(e){recordStatus(e.message+' 元の動画はそのまま保存できます。');}
  finally{if(raf)cancelAnimationFrame(raf);if(v)v.pause();if(rec&&rec.state!=='inactive')rec.stop();if(output)output.getTracks().forEach(t=>t.stop());if(url)URL.revokeObjectURL(url);trimBusy=false;for(const id of ['trim-save','trim-preview','trim-start','trim-end'])$(id).disabled=trimmed;$('start').disabled=$('reset').disabled=false;}
+ if(trimmed&&sendAfterTrim){sendAfterTrim=false;await $('send-form-lab').onclick();}
 };
 
 async function start(){
