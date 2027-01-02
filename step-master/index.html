@@ -83,7 +83,7 @@ button:not(.zone):disabled, a.btn[aria-disabled="true"] { opacity:.48; }
 #reset,#trim-original,#pause{background:#293e44 !important;color:#f3f8f4 !important;border:1px solid #52656a !important;}
 
 #stop{background:#3c292b !important;color:#ffc0b8 !important;border:1px solid #8a4240 !important;}
-</style>
+ .start-pair{display:grid;grid-template-columns:1fr 1fr;gap:8px}.start-pair .btn{width:100%;min-width:0;height:100%;padding-inline:4px;font-size:clamp(11px,2vw,15px)}#gesture-guide{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}.gesture-wait .camera{width:min(100%,320px);max-height:35dvh}.gesture-wait #pause{display:none}</style>
 </head>
 <body>
 <div class="wrap">
@@ -111,7 +111,7 @@ button:not(.zone):disabled, a.btn[aria-disabled="true"] { opacity:.48; }
 </div>
 <div class="overlay" id="overlay"><h2 id="overlay-main"></h2><div class="overlay-sub" id="overlay-sub"></div></div>
 </div>
-<div class="stage-footer"><span class="hint" id="hint">赤く光った方向へ移動し、中央へ戻りましょう。</span><button class="test" id="test">音を試す</button><div class="active-controls"><button class="btn secondary" id="pause">一時停止</button><button class="btn danger" id="stop">終了する</button></div><div class="camera" id="camera"><video id="preview" autoplay playsinline muted></video><div class="rec-badge" id="rec-badge">REC</div></div></div>
+<div class="stage-footer"><span class="hint" id="hint">赤く光った方向へ移動し、中央へ戻りましょう。</span><button class="test" id="test">音を試す</button><div class="active-controls"><button class="btn secondary" id="pause">一時停止</button><button class="btn danger" id="stop">終了する</button></div><div class="camera" id="camera"><video id="preview" autoplay playsinline muted></video><canvas id="gesture-guide" hidden></canvas><div class="rec-badge" id="rec-badge">REC</div></div></div>
 </section>
 <aside class="panel" aria-label="練習設定">
 <h2>練習設定</h2>
@@ -125,7 +125,7 @@ button:not(.zone):disabled, a.btn[aria-disabled="true"] { opacity:.48; }
 </div>
 <div id="camera-note" class="camera-note" hidden>対応端末では最広角に設定します。全身が映る距離に端末を置いてください。</div>
 <div class="total"><span>合計時間（休憩含む）</span><b id="total">2分 0秒</b></div>
-<button class="btn" id="start"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4v16l14-8z"/></svg>練習を開始</button>
+<div class="start-pair"><button class="btn" id="start"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4v16l14-8z"/></svg>練習を開始</button><button class="btn secondary" id="gesture-start">ジェスチャーで開始</button></div>
 <div class="message" id="message" role="status"></div>
 <p class="footer-note">開始7秒前からカウントダウンします。音量を確認して、十分なスペースで練習してください。</p>
 </aside>
@@ -269,8 +269,8 @@ async function requestWakeLock(){try{if(navigator.wakeLock&&running&&!paused&&!d
 function releaseWakeLock(){if(wakeLock){wakeLock.release().catch(()=>{});wakeLock=null}}
 function stopStream(){if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}$('preview').srcObject=null;$('camera').classList.remove('visible')}
 function selectMime(){if(typeof MediaRecorder==='undefined')return null;const candidates=['video/mp4;codecs=avc1.42001E','video/mp4','video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm'];return candidates.find(t=>MediaRecorder.isTypeSupported?.(t))||''}
-async function prepareCamera(){
- if(!navigator.mediaDevices?.getUserMedia||typeof MediaRecorder==='undefined')throw Error('このブラウザではカメラ録画が使えません。SafariまたはChromeで開いてください。');
+async function prepareCamera(record=true){
+ if(!navigator.mediaDevices?.getUserMedia||(record&&typeof MediaRecorder==='undefined'))throw Error('このブラウザではカメラ録画が使えません。SafariまたはChromeで開いてください。');
  const basic={facingMode:{ideal:'user'},width:{ideal:1920},height:{ideal:1080},aspectRatio:{ideal:16/9},frameRate:{ideal:30}};
  stream=await navigator.mediaDevices.getUserMedia({video:basic,audio:false});
  const track=stream.getVideoTracks()[0];
@@ -283,6 +283,7 @@ async function prepareCamera(){
  const selected=stream.getVideoTracks()[0];
  try{const caps=selected.getCapabilities?.();if(caps?.zoom&&Number.isFinite(caps.zoom.min))await selected.applyConstraints({advanced:[{zoom:caps.zoom.min}]})}catch{}
  $('preview').srcObject=stream;await $('preview').play().catch(()=>{});
+ if(!record)return;
  chunks=[];savedMime=selectMime();
  try{recorder=new MediaRecorder(stream,savedMime?{mimeType:savedMime,videoBitsPerSecond:4000000}:{videoBitsPerSecond:4000000})}catch{recorder=new MediaRecorder(stream)}
  recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
@@ -375,8 +376,22 @@ $('trim-save').onclick=async()=>{
  if(trimmed&&sendAfterTrim){sendAfterTrim=false;recordStatus('切り取り完了。「フォームラボで分析する」を押すと新しいタブで開きます。');}
 };
 
+let gestureWaiting=false,gestureFrame=0,gestureModel=null;
+function clearGesture(){gestureWaiting=false;cancelAnimationFrame(gestureFrame);document.body.classList.remove('gesture-wait');$('gesture-guide').hidden=true;if(gestureModel){gestureModel.close();gestureModel=null}}
+function circleOK(p,scale){if(p.length<8)return false;const dt=p.at(-1).t-p[0].t;if(dt<500||dt>2500)return false;const xs=p.map(q=>q.x),ys=p.map(q=>q.y),w=Math.max(...xs)-Math.min(...xs),h=Math.max(...ys)-Math.min(...ys);if(w<scale*.55||h<scale*.65||w>scale*1.6||h>scale*1.6||w/h<.55||w/h>1.7)return false;const cx=(Math.max(...xs)+Math.min(...xs))/2,cy=(Math.max(...ys)+Math.min(...ys))/2;let turn=0,travel=0;for(let i=1;i<p.length;i++){let d=Math.atan2(p[i].y-cy,p[i].x-cx)-Math.atan2(p[i-1].y-cy,p[i-1].x-cx);d=Math.atan2(Math.sin(d),Math.cos(d));turn+=d;travel+=Math.abs(d)}return Math.abs(turn)>5.2&&Math.abs(turn)/travel>.78&&Math.hypot(p[0].x-p.at(-1).x,p[0].y-p.at(-1).y)<scale*.32}
+async function gestureStart(){
+ if(running||pending||gestureWaiting)return;pending=true;gestureWaiting=true;const token=++sessionToken;options=readSettings();$('start').disabled=$('gesture-start').disabled=true;setMessage('');
+ try{await initAudio();await prepareCamera(options.record);if(token!==sessionToken){stopStream();return}clearRecording();$('result').classList.remove('visible');document.body.classList.add('training','gesture-wait');$('camera').classList.add('visible');$('rec-badge').textContent='待機';$('phase').textContent='ジェスチャー待機';$('stop').textContent='キャンセル';overlay('円を描く','左右どちらかの手で大きく一周');window.scrollTo(0,0);
+ const m=await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.22-rc.20250304/+esm');const files=await m.FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.22-rc.20250304/wasm');const model=await m.PoseLandmarker.createFromOptions(files,{baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/latest/pose_landmarker_lite.task'},runningMode:'VIDEO',numPoses:4});if(token!==sessionToken){model.close();return}gestureModel=model;
+ const v=$('preview'),c=$('gesture-guide'),ctx=c.getContext('2d');c.hidden=false;let lock=null,paths=[[],[]],last=-1;
+ function loop(t){if(!gestureWaiting||token!==sessionToken)return;try{if(v.readyState>=2&&v.currentTime!==last){last=v.currentTime;const W=v.videoWidth,H=v.videoHeight;c.width=c.clientWidth;c.height=c.clientHeight;const f=Math.min(c.width/W,c.height/H),ox=(c.width-W*f)/2,oy=(c.height-H*f)/2;const poses=model.detectForVideo(v,t).landmarks;const pt=q=>({x:(1-q.x)*W,y:q.y*H});const candidates=poses.filter(p=>[0,11,12,23,24].every(i=>(p[i].visibility??1)>.55)).map(p=>{const a=pt(p[23]),b=pt(p[24]),n=pt(p[0]);return {p,x:(a.x+b.x)/2,y:(a.y+b.y)/2,scale:Math.abs((a.y+b.y)/2-n.y)*1.15,head:n.y}}).filter(q=>q.scale>25);
+ if(!lock&&candidates.length===1)lock=candidates[0];let q=lock&&candidates.sort((a,b)=>Math.hypot(a.x-lock.x,a.y-lock.y)-Math.hypot(b.x-lock.x,b.y-lock.y))[0];if(q&&Math.hypot(q.x-lock.x,q.y-lock.y)<lock.scale*.35&&q.scale/lock.scale>.7&&q.scale/lock.scale<1.4){lock=q;let hit=false;for(let j=0;j<2;j++){const wrist=q.p[j?16:15],side=pt(q.p[j?12:11]).x<q.x?-1:1,sz=q.scale,x=side<0?q.x-sz:q.x,y=q.y-sz;ctx.fillStyle='rgba(190,245,80,.13)';ctx.strokeStyle='#c8f65c';ctx.lineWidth=2;ctx.fillRect(ox+x*f,oy+y*f,sz*f,sz*f);ctx.strokeRect(ox+x*f,oy+y*f,sz*f,sz*f);const p=pt(wrist);if((wrist.visibility??1)>.6&&p.x>=x-sz*.15&&p.x<=x+sz*1.15&&p.y>=y-sz*.15&&p.y<=y+sz*1.15){paths[j].push({...p,t});paths[j]=paths[j].filter(z=>t-z.t<=2500);for(let k=0;k<paths[j].length-7;k++)if(circleOK(paths[j].slice(k),sz)){hit=true;break}}else paths[j]=[];ctx.beginPath();paths[j].forEach((z,i)=>i?ctx.lineTo(ox+z.x*f,oy+z.y*f):ctx.moveTo(ox+z.x*f,oy+z.y*f));ctx.stroke()}if(hit){clearGesture();$('stop').textContent='終了する';running=true;paused=false;setNum=1;completedSets=0;cueCount=0;lastZone=-1;if(options.record&&recorder){recorder.start(1000);$('rec-badge').textContent='REC'}else stopStream();beginWork(performance.now());frame=requestAnimationFrame(tick);void requestWakeLock();return}}else paths=[[],[]];}gestureFrame=requestAnimationFrame(loop)}catch(e){cancelGesture();setMessage('ジェスチャー認識エラー：'+e.message)}}
+ gestureFrame=requestAnimationFrame(loop);
+ }catch(e){if(token===sessionToken){cancelGesture();setMessage('ジェスチャー開始に失敗しました：'+e.message)}}finally{if(token===sessionToken){pending=false;syncZoneSelection();$('start').disabled=$('gesture-start').disabled=gestureWaiting||running}}
+}
+function cancelGesture(){++sessionToken;clearGesture();pending=false;stopStream();recorder=null;document.body.classList.remove('training');overlay();$('phase').textContent='練習準備';$('stop').textContent='終了する';$('start').disabled=$('gesture-start').disabled=false;syncZoneSelection()}
 async function start(){
- if(running||pending)return;pending=true;syncZoneSelection();$('start').disabled=true;setMessage('');const token=++sessionToken;options=readSettings();
+ if(running||pending||gestureWaiting)return;pending=true;syncZoneSelection();$('start').disabled=true;setMessage('');const token=++sessionToken;options=readSettings();
  try{
    await initAudio();
    if(options.record){$('start').textContent='カメラを準備中…';await prepareCamera()}
@@ -405,19 +420,19 @@ async function stopRecording(){
 }
 async function finish(done){
  if(!running)return;running=false;paused=false;pending=true;syncZoneSelection();$('start').disabled=true;cancelAnimationFrame(frame);releaseWakeLock();clearCue();positionHome();overlay();document.body.classList.remove('training');$('phase').textContent=done?'練習完了':'練習終了';$('time-display').textContent='00:00';$('progress').style.width=done?'100%':'0%';$('hint').textContent='赤く光った方向へ移動し、中央へ戻りましょう。';beep('finish');
- $('result-title').textContent=done?'練習完了！':'練習を終了しました';$('result-text').textContent='完了したセット：'+completedSets+' / '+options.sets+'　方向指示：'+cueCount+' 回';$('result').classList.add('visible');try{await stopRecording()}finally{pending=false;syncZoneSelection();$('start').disabled=false;$('result').scrollIntoView({behavior:'smooth',block:'nearest'})}
+ $('result-title').textContent=done?'練習完了！':'練習を終了しました';$('result-text').textContent='完了したセット：'+completedSets+' / '+options.sets+'　方向指示：'+cueCount+' 回';$('result').classList.add('visible');try{await stopRecording()}finally{pending=false;syncZoneSelection();$('start').disabled=$('gesture-start').disabled=false;$('result').scrollIntoView({behavior:'smooth',block:'nearest'})}
 }
 function pause(){
  if(!running)return;
  if(!paused){paused=true;pauseAt=performance.now();cancelAnimationFrame(frame);clearCue();overlay('STOP','一時停止中');$('phase').textContent='一時停止';$('pause').textContent='再開する';if(recorder?.state==='recording'){try{recorder.pause();$('rec-badge').textContent='PAUSE'}catch{}}releaseWakeLock()}
  else{const now=performance.now(),delta=now-pauseAt;phaseStart+=delta;phaseEnd+=delta;nextCue+=delta;if(startUntil)startUntil+=delta;paused=false;if(phase==='work'){overlay();if(jumpShown){jumpShown=false;nextCue=Math.max(nextCue,now+150)}}else{overlay(String(Math.ceil((phaseEnd-now)/1000)),phase==='count'?'準備してください':'休憩 · 次はセット '+(setNum+1),phase==='rest'?'rest':'')}$('phase').textContent=phase==='work'?'練習中':phase==='count'?'開始まで':'休憩中';$('pause').textContent='一時停止';if(recorder?.state==='paused'){try{recorder.resume();$('rec-badge').textContent='REC'}catch{}}void initAudio().catch(()=>{});void requestWakeLock();frame=requestAnimationFrame(tick)}
 }
-$('start').onclick=start;$('stop').onclick=()=>void finish(false);$('pause').onclick=pause;
+$('start').onclick=start;$('gesture-start').onclick=gestureStart;$('stop').onclick=()=>gestureWaiting?cancelGesture():void finish(false);$('pause').onclick=pause;
 $('reset').onclick=()=>{$('result').classList.remove('visible');$('phase').textContent='練習準備';$('progress').style.width='0%';updateSettings();window.scrollTo({top:0,behavior:'smooth'})};
 $('fullscreen').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else if(document.documentElement.requestFullscreen)await document.documentElement.requestFullscreen();else say('この端末ではSafariのアドレスバーを隠してご利用ください。')}catch{say('このブラウザでは全画面表示が利用できません。')}};
 document.addEventListener('fullscreenchange',()=>{$('fullscreen').lastChild.textContent=document.fullscreenElement?'全画面解除':'全画面'});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&running&&!paused)pause();else if(!document.hidden&&running&&!paused)void requestWakeLock()});
-window.addEventListener('pagehide',()=>stopStream());
+window.addEventListener('pagehide',()=>{if(gestureWaiting)cancelGesture();else stopStream()});
 </script>
 </body>
 </html>
